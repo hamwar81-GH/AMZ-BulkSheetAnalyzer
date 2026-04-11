@@ -1,5 +1,8 @@
 import { useState, useRef, useCallback, useEffect } from "react";
 import { parseExcelFile } from "./utils/excelParser";
+import { normalizeSheetData } from "./utils/normalizeData";
+import { calculateAnalytics } from "./utils/analytics";
+import { buildDashboardData } from "./utils/buildDashboardData";
 
 // ─── Design tokens ───────────────────────────────────────────────
 const C = {
@@ -794,7 +797,7 @@ function UploadPage({ onComplete }) {
         // Data is extracted — using DEMO structure for display.
         // In production, map `extracted` into the report data shape here.
         console.log(parsedData);
-        setTimeout(() => setStatus("idle"), 300);
+        setTimeout(() => onComplete(parsedData, f.name), 300);
       } catch {
         setError(
           "Failed to parse file. Please check it is a valid Amazon Bulk Sheet."
@@ -802,7 +805,7 @@ function UploadPage({ onComplete }) {
         setStatus("error");
       }
     },
-    []
+    [onComplete]
   );
 
   const onDrop = useCallback(
@@ -1923,21 +1926,53 @@ function HeroKpi({ val, lbl, sub }) {
 // ─── App Root ─────────────────────────────────────────────────────
 export default function App() {
   const [page, setPage]           = useState("upload");
+  const [uploadedData, setUploadedData] = useState(null);
+  const [metrics, setMetrics] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [isEmpty, setIsEmpty] = useState(true);
   const [reportData, setReportData] = useState(null);
   const [filename, setFilename]   = useState("");
 
   const handleComplete = (data, fname) => {
-    setReportData(data);
+    setUploadedData(data);
     setFilename(fname);
-    setPage("report");
   };
 
-  if (page === "report" && reportData) {
+  useEffect(() => {
+    if (!uploadedData) {
+      setMetrics(null);
+      setReportData(null);
+      setLoading(false);
+      setIsEmpty(true);
+      setPage("upload");
+      return;
+    }
+
+    setLoading(true);
+    setIsEmpty(false);
+
+    const normalizedData = normalizeSheetData(uploadedData);
+    const calculatedMetrics = calculateAnalytics(normalizedData);
+
+    setMetrics(calculatedMetrics);
+    setReportData(buildDashboardData(calculatedMetrics));
+    setLoading(false);
+    setPage("report");
+  }, [uploadedData]);
+
+  if (page === "report" && reportData && !loading && !isEmpty) {
     return (
       <ReportPage
         data={reportData}
         filename={filename}
-        onUpload={() => setPage("upload")}
+        onUpload={() => {
+          setPage("upload");
+          setUploadedData(null);
+          setMetrics(null);
+          setReportData(null);
+          setLoading(false);
+          setIsEmpty(true);
+        }}
       />
     );
   }
