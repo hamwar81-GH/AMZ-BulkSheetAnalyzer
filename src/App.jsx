@@ -3,6 +3,8 @@ import { parseExcelFile } from "./utils/excelParser";
 import { normalizeSheetData } from "./utils/normalizeData";
 import { calculateAnalytics } from "./utils/analytics";
 import { buildDashboardData } from "./utils/buildDashboardData";
+import InsightsPanel from "./components/InsightsPanel";
+import Charts from "./components/Charts";
 
 // ─── Design tokens ───────────────────────────────────────────────
 const C = {
@@ -1119,7 +1121,7 @@ function UploadPage({ onComplete }) {
 }
 
 // ─── Report Page ──────────────────────────────────────────────────
-function ReportPage({ data, filename, onUpload }) {
+function ReportPage({ data, filename, onUpload, metrics, normalizedData }) {
   const [sbTab, setSbTab] = useState("feb");
   const [visible, setVisible] = useState(false);
 
@@ -1895,6 +1897,8 @@ function ReportPage({ data, filename, onUpload }) {
           <span style={{ color: C.teal, fontSize: 11 }}>{filename}</span>
         </div>
       </footer>
+      <InsightsPanel normalizedData={normalizedData} />
+      <Charts metrics={metrics} />
     </div>
   );
 }
@@ -1927,6 +1931,7 @@ function HeroKpi({ val, lbl, sub }) {
 export default function App() {
   const [page, setPage]           = useState("upload");
   const [uploadedData, setUploadedData] = useState(null);
+  const [normalizedData, setNormalizedData] = useState(null);
   const [metrics, setMetrics] = useState(null);
   const [loading, setLoading] = useState(false);
   const [isEmpty, setIsEmpty] = useState(true);
@@ -1940,6 +1945,7 @@ export default function App() {
 
   useEffect(() => {
     if (!uploadedData) {
+      setNormalizedData(null);
       setMetrics(null);
       setReportData(null);
       setLoading(false);
@@ -1951,9 +1957,10 @@ export default function App() {
     setLoading(true);
     setIsEmpty(false);
 
-    const normalizedData = normalizeSheetData(uploadedData);
-    const calculatedMetrics = calculateAnalytics(normalizedData);
+    const nextNormalizedData = normalizeSheetData(uploadedData);
+    const calculatedMetrics = calculateAnalytics(nextNormalizedData);
 
+    setNormalizedData(nextNormalizedData);
     setMetrics(calculatedMetrics);
     setReportData(buildDashboardData(calculatedMetrics));
     setLoading(false);
@@ -1965,9 +1972,12 @@ export default function App() {
       <ReportPage
         data={reportData}
         filename={filename}
+        metrics={metrics}
+        normalizedData={normalizedData}
         onUpload={() => {
           setPage("upload");
           setUploadedData(null);
+          setNormalizedData(null);
           setMetrics(null);
           setReportData(null);
           setLoading(false);
