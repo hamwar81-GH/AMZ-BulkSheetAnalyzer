@@ -41,6 +41,14 @@ const fmt = {
     v == null ? "—" : Number(v).toLocaleString("en-US"),
   x: (v) =>
     v == null ? "—" : `${Number(v).toFixed(2)}x`,
+  money2: (v) =>
+    v == null
+      ? "—"
+      : `$${Number(v).toLocaleString("en-US", {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        })}`,
+  pct2: (v) => (v == null ? "—" : `${Number(v).toFixed(2)}%`),
 };
 
 // ─── Static demo data (matches original HTML exactly) ────────────
@@ -1249,12 +1257,17 @@ function ReportPage({ data, filename, onUpload, metrics, normalizedData }) {
             }}
           >
             {[
-              { val: fmt.dollar(hero.spend),  lbl: "Total Spend",      sub: "SP + SB · Feb + Mar"  },
-              { val: fmt.dollar(hero.sales),  lbl: "Total Sales",      sub: "Combined Revenue"     },
-              { val: hero.orders,             lbl: "Total Orders",     sub: "All Match Types"      },
-              { val: fmt.x(hero.roas),        lbl: "Blended ROAS",     sub: "Return on Ad Spend"   },
-              { val: `${hero.acos}%`,         lbl: "Blended ACOS",     sub: "Avg Cost of Sales"    },
-              { val: hero.impressions,        lbl: "Impressions",      sub: "Total reach"          },
+              { val: fmt.num(hero.impressions), lbl: "Impressions", sub: "Campaign rows only" },
+              { val: fmt.num(hero.clicks),      lbl: "Clicks",      sub: "Campaign rows only" },
+              { val: fmt.dollar(hero.spend),    lbl: "Total Spend", sub: "Campaign rows only" },
+              { val: fmt.dollar(hero.sales),    lbl: "Total Sales", sub: "Campaign rows only" },
+              { val: fmt.num(hero.orders),      lbl: "Total Orders",sub: "Campaign rows only" },
+              { val: fmt.num(hero.units),       lbl: "Total Units", sub: "Campaign rows only" },
+              { val: fmt.pct2(hero.acos),       lbl: "ACOS",        sub: "Spend ÷ Sales" },
+              { val: fmt.x(hero.roas),          lbl: "ROAS",        sub: "Sales ÷ Spend" },
+              { val: fmt.pct2(hero.ctr),        lbl: "CTR",         sub: "Clicks ÷ Impressions" },
+              { val: fmt.pct2(hero.cvr),        lbl: "CVR",         sub: "Orders ÷ Clicks" },
+              { val: fmt.money2(hero.cpc),      lbl: "CPC",         sub: "Spend ÷ Clicks" },
             ].map(({ val, lbl, sub }) => (
               <HeroKpi key={lbl} val={val} lbl={lbl} sub={sub} />
             ))}
@@ -1344,12 +1357,17 @@ function ReportPage({ data, filename, onUpload, metrics, normalizedData }) {
             gap: 14,
           }}
         >
-          <StatCard val={fmt.dollar(hero.spend)}  lbl="Total Ad Spend"      sub="Feb + Mar 2026 combined"      accent={C.teal}   />
-          <StatCard val={fmt.dollar(hero.sales)}  lbl="Total Revenue"       sub="All campaigns combined"       accent={C.green}  />
-          <StatCard val={hero.orders}             lbl="Total Orders"        sub="Conversions across all types" accent={C.orange} />
-          <StatCard val={fmt.x(hero.roas)}        lbl="Blended ROAS"        sub="Revenue per $1 spent"         accent={C.amber}  />
-          <StatCard val={`${hero.acos}%`}         lbl="Blended ACOS"        sub="Target: ≤ 42%"                accent={C.red}    />
-          <StatCard val={hero.impressions}        lbl="Total Impressions"   sub="Combined brand reach"         accent={C.purple} />
+          <StatCard val={fmt.num(hero.impressions)} lbl="Impressions" accent={C.purple} sub="Campaign rows only" />
+          <StatCard val={fmt.num(hero.clicks)}      lbl="Clicks" accent={C.navyMid} sub="Campaign rows only" />
+          <StatCard val={fmt.dollar(hero.spend)}    lbl="Total Spend" accent={C.teal} sub="Campaign rows only" />
+          <StatCard val={fmt.dollar(hero.sales)}    lbl="Total Sales" accent={C.green} sub="Campaign rows only" />
+          <StatCard val={fmt.num(hero.orders)}      lbl="Total Orders" accent={C.orange} sub="Campaign rows only" />
+          <StatCard val={fmt.num(hero.units)}       lbl="Total Units" accent={C.amber} sub="Campaign rows only" />
+          <StatCard val={fmt.pct2(hero.acos)}       lbl="ACOS" accent={C.red} sub="Spend ÷ Sales" />
+          <StatCard val={fmt.x(hero.roas)}          lbl="ROAS" accent={C.amber} sub="Sales ÷ Spend" />
+          <StatCard val={fmt.pct2(hero.ctr)}        lbl="CTR" accent={C.teal} sub="Clicks ÷ Impressions" />
+          <StatCard val={fmt.pct2(hero.cvr)}        lbl="CVR" accent={C.green} sub="Orders ÷ Clicks" />
+          <StatCard val={fmt.money2(hero.cpc)}      lbl="CPC" accent={C.purple} sub="Spend ÷ Clicks" />
         </div>
       </div>
 
@@ -1958,7 +1976,7 @@ export default function App() {
     setIsEmpty(false);
 
     const nextNormalizedData = normalizeSheetData(uploadedData);
-    const calculatedMetrics = calculateAnalytics(nextNormalizedData);
+    const calculatedMetrics = calculateAnalytics(uploadedData);
 
     setNormalizedData(nextNormalizedData);
     setMetrics(calculatedMetrics);

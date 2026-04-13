@@ -62,12 +62,17 @@ export function buildDashboardData(metrics) {
   return {
     period: "Uploaded Bulk Sheet",
     hero: {
+      impressions: totalMetrics.impressions || 0,
+      clicks: totalMetrics.clicks || 0,
       spend: totalMetrics.spend || 0,
       sales: totalMetrics.sales || 0,
       orders: totalMetrics.orders || 0,
+      units: totalMetrics.units || 0,
+      ctr: totalMetrics.ctr || 0,
+      cvr: totalMetrics.cvr || 0,
+      cpc: totalMetrics.cpc || 0,
       roas: totalMetrics.roas || 0,
       acos: totalMetrics.acos || 0,
-      impressions: formatCompactNumber(totalMetrics.impressions || 0),
     },
     summary: [
       createChannelSummary("Sponsored Products", spMetrics),
@@ -100,4 +105,3 @@ export function buildDashboardData(metrics) {
     ],
   };
 }
-

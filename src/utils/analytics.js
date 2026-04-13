@@ -25,6 +25,38 @@ function divideSafe(numerator, denominator) {
   return numerator / denominator;
 }
 
+const COLUMN_CANDIDATES = {
+  entity: ["Entity"],
+  impressions: ["Impressions"],
+  clicks: ["Clicks"],
+  spend: ["Spend"],
+  sales: ["7 Day Total Sales", "Sales"],
+  orders: ["7 Day Total Orders (#)", "Orders"],
+  units: ["Units", "Total Units", "7 Day Total Units (#)", "Units Sold"],
+};
+
+function getRowValue(row, candidates) {
+  if (!row || typeof row !== "object") return "";
+
+  for (const candidate of candidates) {
+    if (Object.prototype.hasOwnProperty.call(row, candidate)) {
+      return row[candidate];
+    }
+  }
+
+  const normalizedCandidates = candidates.map((candidate) =>
+    String(candidate).trim().toLowerCase()
+  );
+
+  for (const [key, value] of Object.entries(row)) {
+    if (normalizedCandidates.includes(String(key).trim().toLowerCase())) {
+      return value;
+    }
+  }
+
+  return "";
+}
+
 function getChannelRows(channelData) {
   if (!Array.isArray(channelData)) return [];
 
@@ -33,55 +65,61 @@ function getChannelRows(channelData) {
   );
 }
 
+export function filterCampaignRows(data) {
+  return getChannelRows(data).filter((row) => {
+    const entity = getRowValue(row, COLUMN_CANDIDATES.entity);
+    return String(entity).trim() === "Campaign";
+  });
+}
+
 function calculateMetricsFromRows(rows) {
   const totals = rows.reduce(
     (accumulator, row) => {
-      accumulator.spend += toNumber(row?.spend);
-      accumulator.sales += toNumber(row?.sales);
-      accumulator.clicks += toNumber(row?.clicks);
-      accumulator.impressions += toNumber(row?.impressions);
-      accumulator.orders += toNumber(row?.orders);
+      accumulator.impressions += toNumber(
+        getRowValue(row, COLUMN_CANDIDATES.impressions)
+      );
+      accumulator.clicks += toNumber(getRowValue(row, COLUMN_CANDIDATES.clicks));
+      accumulator.spend += toNumber(getRowValue(row, COLUMN_CANDIDATES.spend));
+      accumulator.sales += toNumber(getRowValue(row, COLUMN_CANDIDATES.sales));
+      accumulator.orders += toNumber(getRowValue(row, COLUMN_CANDIDATES.orders));
+      accumulator.units += toNumber(getRowValue(row, COLUMN_CANDIDATES.units));
       return accumulator;
     },
     {
+      impressions: 0,
+      clicks: 0,
       spend: 0,
       sales: 0,
-      clicks: 0,
-      impressions: 0,
       orders: 0,
+      units: 0,
     }
   );
 
   return {
+    impressions: round(totals.impressions, 0),
+    clicks: round(totals.clicks, 0),
     spend: round(totals.spend),
     sales: round(totals.sales),
-    clicks: round(totals.clicks, 0),
-    impressions: round(totals.impressions, 0),
     orders: round(totals.orders, 0),
+    units: round(totals.units, 0),
     acos: round(divideSafe(totals.spend, totals.sales) * 100),
     roas: round(divideSafe(totals.sales, totals.spend)),
     ctr: round(divideSafe(totals.clicks, totals.impressions) * 100),
-    cpc: round(divideSafe(totals.spend, totals.clicks)),
     cvr: round(divideSafe(totals.orders, totals.clicks) * 100),
+    cpc: round(divideSafe(totals.spend, totals.clicks)),
   };
 }
 
 export function calculateAnalytics(data) {
-  const spMetrics = calculateMetricsFromRows(getChannelRows(data?.SP));
-  const sbMetrics = calculateMetricsFromRows(getChannelRows(data?.SB));
-  const sdMetrics = calculateMetricsFromRows(getChannelRows(data?.SD));
-
-  const totalRows = [
-    ...getChannelRows(data?.SP),
-    ...getChannelRows(data?.SB),
-    ...getChannelRows(data?.SD),
-  ];
+  const spRows = filterCampaignRows(data?.SP);
+  const sbRows = filterCampaignRows(data?.SB);
+  const sdRows = filterCampaignRows(data?.SD);
+  const totalRows = [...spRows, ...sbRows, ...sdRows];
 
   return {
-    SP: spMetrics,
-    SB: sbMetrics,
-    SD: sdMetrics,
+    SP: calculateMetricsFromRows(spRows),
+    SB: calculateMetricsFromRows(sbRows),
+    SD: calculateMetricsFromRows(sdRows),
     total: calculateMetricsFromRows(totalRows),
   };
 }
-
